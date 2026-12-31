@@ -14,7 +14,8 @@ permissions: read-all
 
 jobs:
   pkgdown:
-    runs-on: ubuntu-latest
+    # Same system as the Bioconductor release builds, newer compilers fail on BiocParallel
+    runs-on: ubuntu-24.04
     # Only restrict concurrency for non-PR jobs
     concurrency:
       group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
