@@ -2,7 +2,7 @@
 #'
 #' @import dplyr
 #' @import magrittr
-#' @importFrom GenomicRanges GRanges GRangesList start
+#' @importFrom GenomicRanges GRangesList makeGRangesFromDataFrame start
 #' @importFrom utils write.table
 #' @param cont_mat Contact matrix in either sparse 3 column, n x n or n x (n+3)
 #' form where the first three columns are coordinates in BED format.
@@ -14,15 +14,19 @@
 #' @param levels The number of levels of the TAD hierarchy to be calculated.
 #' The default setting is 1.
 #' @param qual_filter Option to turn on quality filtering which removes TADs
-#' with negative silhouette scores (poorly organized TADs). Default is FALSE.
-#' @param z_clust Option to filter sub-TADs based on the z-score of
-#' their eigenvector gaps. Default is TRUE.
+#' with silhouette scores of .15 or less (poorly organized TADs) at every level
+#' of the hierarchy. Can be combined with z_clust. Default is FALSE.
+#' @param z_clust Option to define first-level TAD boundaries based on the
+#' z-score of the eigenvector gaps instead of the silhouette score. Sub-TADs are
+#' always defined using the z-score. Default is FALSE.
 #' @param eigenvalues The number of eigenvectors to be calculated.
 #' The default and suggested setting is 2.
 #' @param min_size The minimum allowable TAD size measured in bins. Default is 5.
-#' @param window_size The size of the sliding window for calculating TADs.
-#' Smaller window sizes correspond to less noise from long-range contacts
-#' but limit the possible size of TADs
+#' @param window_size The size of the sliding window for calculating first-level
+#' TADs, measured in bins. Smaller window sizes correspond to less noise from
+#' long-range contacts but limit the possible size of TADs. Default is "auto",
+#' the number of bins in the maximum TAD size of 2Mb (e.g., 80 bins at 25kb
+#' resolution). Sub-TADs are found using the whole TAD, without a window.
 #' @param resolution The resolution of the contact matrix. If none selected,
 #' the resolution is estimated by taking the most common distance between bins.
 #' For n x (n+3) contact matrices, this value is automatically calculated
@@ -30,7 +34,7 @@
 #' @param gap_threshold Corresponds to the percentage of zeros allowed before
 #' a column/row is removed from the analysis. 1=100\%, .7 = 70\%, etc. Default is 1.
 #' @param grange Parameter to determine whether the result should be a 
-#' GRangeList object. Defaults to FALSE
+#' GRangeList object, with 1-based start coordinates. Defaults to FALSE
 #' @param out_format Specifies the format of the file which SpectralTAD outputs. If
 #' "none, no file is output. "juicebox" or "bedpe" returns a bedpe file 
 #' compatible with juicebox. "hicexplorer" or "bed" returns a bed file compatible with 
@@ -58,24 +62,40 @@
 
 SpectralTAD = function(cont_mat, chr, levels = 1, qual_filter = FALSE,
                        z_clust = FALSE, eigenvalues = 2, min_size = 5,
-                       window_size = 25,
+                       window_size = "auto",
                        resolution = "auto", gap_threshold = 1,
                        grange = FALSE, out_format = "none", out_path = chr) {
-  
-  #Disable scientific notation
-  options(scipen = 999)
-  
-  #Calculate the number of rows and columns of the contact matrix
-
   
   if (missing("chr")) {
     stop("Must specify chromosome")
   }
 
+  if (!is.numeric(levels) || length(levels) != 1 || !is.finite(levels) ||
+      levels < 1 || levels %% 1 != 0) {
+    stop("levels must be a single whole number greater than or equal to 1")
+  }
+
+  #Disable scientific notation, restoring the user's setting on exit
+
+  old_options = options(scipen = 999)
+  on.exit(options(old_options), add = TRUE)
+
+  #Convert tibbles and data.tables to plain data frames, anything else to matrix
+
+  if (is.data.frame(cont_mat)) {
+    cont_mat = as.data.frame(cont_mat)
+  } else {
+    cont_mat = as.matrix(cont_mat)
+  }
+
+  #Calculate the number of rows and columns of the contact matrix
+
   row_test = dim(cont_mat)[1]
   col_test = dim(cont_mat)[2]
 
   if (row_test == col_test) {
+    cont_mat = as.matrix(cont_mat)
+
     if (all(is.finite(cont_mat)) == FALSE) {
       stop("Contact matrix must only contain real numbers")
     }
@@ -83,10 +103,6 @@ SpectralTAD = function(cont_mat, chr, levels = 1, qual_filter = FALSE,
 
   if (col_test == 3) {
     
-    if (!is.matrix(cont_mat)) {
-      cont_mat = as.matrix(cont_mat)
-    }
-
     #Convert sparse matrix to n x n matrix
 
     message("Converting to n x n matrix")
@@ -94,7 +110,7 @@ SpectralTAD = function(cont_mat, chr, levels = 1, qual_filter = FALSE,
     if (nrow(cont_mat) == 1) {
       stop("Matrix is too small to convert to full")
     }
-    cont_mat = HiCcompare::sparse2full(cont_mat)
+    cont_mat = .sparse2full(cont_mat)
 
     if (all(is.finite(cont_mat)) == FALSE) {
       stop("Contact matrix must only contain real numbers")
@@ -138,17 +154,36 @@ SpectralTAD = function(cont_mat, chr, levels = 1, qual_filter = FALSE,
   } else if ( (resolution == "auto") & (col_test-row_test == 0) ) {
       message("Estimating resolution")
 
+      if (is.null(colnames(cont_mat))) {
+        stop("Column names of the contact matrix must be the start coordinates of the bins")
+      }
+
       #Estimating resolution based on most common distance between loci
 
       resolution = as.numeric(names(table(as.numeric(colnames(cont_mat))-dplyr::lag(as.numeric(colnames(cont_mat)))))[1])
   }
   
+  #Bin start coordinates are taken from the column names
+
+  bins = suppressWarnings(as.numeric(colnames(cont_mat)))
+
+  if (length(bins) != ncol(cont_mat) || anyNA(bins)) {
+    stop("Column names of the contact matrix must be the start coordinates of the bins")
+  }
+
   if (resolution>200000) {
     stop("Resolution must be less than (or equal to) 200kb")
   }
   
   if (nrow(cont_mat) < 2000000/resolution) {
     stop("Matrix must be larger than 2 megabases divided by resolution")
+  }
+
+  #Set window size based on the biologically maximum TAD size of 2Mb, while
+  #keeping it large enough to hold two TADs of the minimum size
+
+  if (identical(window_size, "auto")) {
+    window_size = max(ceiling(2000000/resolution), 2*min_size)
   }
 
   #Performed window spectral clustering
@@ -159,73 +194,45 @@ SpectralTAD = function(cont_mat, chr, levels = 1, qual_filter = FALSE,
                       qual_filter = qual_filter, gap_threshold = gap_threshold) %>% 
     mutate(Level = 1)
 
-  #Calculate the end point of TADs based on bin instead of genomic coordinate
-
-  coords = cbind(match(bed$start, as.numeric(colnames(cont_mat))), match(bed$end-resolution, as.numeric(colnames(cont_mat))))
-
-  #Create a list of tad start and end points
-
-  tads = apply(coords, 1, function(x) cont_mat[x[1]:x[2], x[1]:x[2]])
-
-
   called_tads = list(bed)
 
-  #Initialize TAD level
+  for (curr_lev in seq_len(levels)[-1]) {
 
-  curr_lev = 2
+  #Get the bins at which TADs of the previous level start and end
 
-  while (curr_lev != (levels + 1) ) {
+  prev_tads = called_tads[[curr_lev-1]]
 
-  #Get a list of TAD coordinates at the previous level
+  coords = cbind(match(prev_tads$start, bins), match(prev_tads$end-resolution, bins))
 
-  coords = cbind(match(called_tads[[curr_lev-1]]$start, as.numeric(colnames(cont_mat))), match(called_tads[[curr_lev-1]]$end-resolution, as.numeric(colnames(cont_mat))))
+  #Only TADs that are at least twice the minimum length are separable
 
-  #Get tads that are less than the twice the minmium length and thus not seperable
+  separable = which( (coords[,2]-coords[,1])>=min_size*2  )
 
-  less_5 = which( (coords[,2]-coords[,1])<min_size*2  )
+  tads = lapply(separable, function(x) {
+    cont_mat[coords[x,1]:coords[x,2], coords[x,1]:coords[x,2]]
+    })
 
-  if (length(less_5)>0) {
+  #TADs with too many zeros are not separable either
 
-  #Remove TADs which cannot be seperate
+  enough_data = vapply(tads, function(x) sum(rowSums(x)!=0), numeric(1))>=min_size*2
 
-  pres_tads = called_tads[[curr_lev-1]][less_5,]
+  tads = tads[enough_data]
 
-  coords = coords[-less_5, ]
+  #Preserve TADs which cannot be separated
 
-  } else {
-    pres_tads = c()
-  }
+  pres_tads = prev_tads[setdiff(seq_len(nrow(prev_tads)), separable[enough_data]),]
 
-  #Account for the situation where there is only 1 potential sub-tad
-
-  if (is.null(nrow(coords))) {
-    coords = t(as.matrix(coords))
-  }
-
-  tads = apply(coords, 1, function(x) cont_mat[x[1]:x[2], x[1]:x[2]])
-
-
-
-  #Remove sub-tads with too many zeros
-
-  zeros = which(unlist(lapply(tads, function(x) nrow(x)-sum(rowSums(x)==0)))<min_size*2)
-
-  if (length(zeros)>0) {
-  pres_tads = rbind(pres_tads, called_tads[[curr_lev-1]][zeros,])
-  tads[zeros] = NULL
-  }
-
-  #Calculate sub-TADs for each seperable TAD
+  #Calculate sub-TADs for each separable TAD, using the whole TAD as the window
 
   sub_tads = lapply(tads, function(x) {
-    .windowedSpec(x, chr =chr, resolution = resolution, qual_filter = qual_filter, z_clust = TRUE, min_size = min_size)
+    .windowedSpec(x, chr = chr, resolution = resolution, qual_filter = qual_filter,
+                  z_clust = TRUE, eigenvalues = eigenvalues, min_size = min_size,
+                  window_size = nrow(x), gap_threshold = gap_threshold)
     })
 
   #Convert sub-TADs to BED format
 
-  called_tads[[curr_lev]] = bind_rows(sub_tads, pres_tads) %>% mutate(Level = curr_lev) %>% arrange(start)
-
-  curr_lev = curr_lev+1
+  called_tads[[curr_lev]] = bind_rows(sub_tads, pres_tads) %>% mutate(Level = as.numeric(curr_lev)) %>% arrange(start)
 
   }
 
@@ -248,10 +255,11 @@ SpectralTAD = function(cont_mat, chr, levels = 1, qual_filter = FALSE,
       #Binding tads for color assignment
       bound_tads = bind_rows(called_tads)
       #Create vector of colors
-      colors = c("0,0,0", "255,0,0", "0,255,0", "0,0,255")
-      #Assign colors
+      colors = c("0,0,0", "255,0,0", "0,255,0", "0,0,255",
+                 "255,165,0", "128,0,128", "0,255,255", "255,0,255")
+      #Assign colors, starting over when there are more levels than colors
       bed_out = bed_out %>% 
-        mutate(color =colors[bound_tads$Level])
+        mutate(color = colors[(bound_tads$Level-1) %% length(colors) + 1])
       
       # bed_out = bed_out %>% mutate(start = format(start, scientific = FALSE), end = format(end, scientific = FALSE), 
       #                              start1 = format(start1, scientific = FALSE), end1 = format(end1, scientific = FALSE))
@@ -272,7 +280,9 @@ SpectralTAD = function(cont_mat, chr, levels = 1, qual_filter = FALSE,
   
   if (grange == TRUE) {
     called_tads = lapply(called_tads, function(x) {
-      GenomicRanges::GRanges(x)
+      #BED starts are 0-based, GRanges are 1-based
+      GenomicRanges::makeGRangesFromDataFrame(x, keep.extra.columns = TRUE,
+                                              starts.in.df.are.0based = TRUE)
     })
     called_tads = GenomicRanges::GRangesList(called_tads)
   }
@@ -289,7 +299,7 @@ SpectralTAD = function(cont_mat, chr, levels = 1, qual_filter = FALSE,
 .windowedSpec = function(cont_mat, resolution, chr,
                         gap_filter = TRUE,z_clust = FALSE,  qual_filter = TRUE, 
                         eigenvalues = 2, min_size = 5, 
-                        window_size = ceiling(2000000/resolution), 
+                        window_size = ceiling(2000000/resolution),
                         gap_threshold = 1 
                         
 ) {
@@ -623,30 +633,24 @@ SpectralTAD = function(cont_mat, chr, levels = 1, qual_filter = FALSE,
 
       #Remove the last group (To account for overlap across windows) and set new start to start of group
 
-      if (nrow(end_group)!=0) {
-      end_IDs = which(end_group$Group == last(end_group$Group))
+      if (nrow(end_group) != 0) {
+        end_IDs = which(end_group$Group == last(end_group$Group))
+
+        #end_group only has the bins that are not gaps, so convert back to matrix position
+
+        start = start+non_gaps_within[end_IDs[1]]-1
+        end = start+window_size
+
+        #Remove final group to avoid repeating
+
+        end_group = end_group[-end_IDs, ]
       } else {
-        end_IDs = 1:window_size
+
+        #Expand the window if no TADs were found
+
+        start = end-window_size+1
+        end = start+window_size*2
       }
-      
-      start = end-length(end_IDs)+1
-
-      #Account for cases when final TAD can't be removed
-
-      if (length(start) == 0 ) {
-        start = end
-      }
-
-      #Set new window end
-
-      if (nrow(end_group != 0)) {
-      end = start+window_size
-      } else {
-      end=start+window_size*2
-}
-      #Remove final group to avoid repeating
-
-      end_group = end_group[-end_IDs, ]
 
       #Combine TAD coordinates into single bed file
 
@@ -662,44 +666,89 @@ SpectralTAD = function(cont_mat, chr, levels = 1, qual_filter = FALSE,
   }
 
 
+  #Return an empty bed file if there are no TADs
+
+  if (nrow(Group_over) == 0) {
+    return(dplyr::tibble(chr = chr[0], start = numeric(0), end = numeric(0)))
+  }
+
   #Organize final results based on options selected
 
-  if (z_clust) {
+  bed = Group_over %>% dplyr::group_by(Group) %>% dplyr::summarise(start = min(ID), end = max(ID) + resolution) %>% dplyr::mutate(chr = chr) %>% dplyr::select(chr, start, end)
 
-    if (nrow(Group_over) > 0) {
-      bed = Group_over %>% dplyr::group_by(Group) %>% dplyr::summarise(start = min(ID), end = max(ID) + resolution) %>%dplyr::mutate(chr = chr) %>% dplyr::select(chr, start, end) %>%
-        dplyr::filter((end-start)/resolution >= min_size) %>%dplyr::arrange(start)
-    } else {
-      bed = Group_over
-    }
-  } else {
+  if (qual_filter) {
 
-    if (qual_filter) {
+    #Remove TADs with low silhouette scores, unless there is nothing to compare to
 
-      #Calculate an overall distance matrix for calculating silhouette score for filtering
-
-      #Get range of values in the contact matrix
-
-      fin_range = match(Group_over$ID,colnames(cont_mat))
-
-      over_dist_mat = 1/(1+cont_mat[fin_range, fin_range])
-
-
-      #Calculate group-wise silhouette
-
-      sil = cluster::silhouette(Group_over$Group, over_dist_mat)
-
-      ave_sil = summary(sil)$clus.avg.widths
-
-      #Subset results based on silhouette score depending on qual_filter option
-
-      bed = Group_over %>% dplyr::group_by(Group) %>% dplyr::summarise(start = min(ID), end = max(ID) + resolution) %>% dplyr::mutate(chr = chr) %>% dplyr::select(chr, start, end) %>%
-        dplyr::mutate(Sil_Score = ave_sil) %>% dplyr::filter( ((end-start)/resolution >= min_size) & Sil_Score > .15)  %>%dplyr::arrange(start)
-    } else {
-      bed = Group_over %>% dplyr::group_by(Group) %>% dplyr::summarise(start = min(ID), end = max(ID) + resolution) %>% dplyr::mutate(chr = chr) %>% dplyr::select(chr, start, end) %>%dplyr::filter((end-start)/resolution >= min_size) %>% dplyr::arrange(start)
-    }
+    bed = bed %>% dplyr::mutate(Sil_Score = .groupSilhouette(Group_over, cont_mat)) %>%
+      dplyr::filter(is.na(Sil_Score) | Sil_Score > .15)
   }
-   
+
+  bed = bed %>% dplyr::filter((end-start)/resolution >= min_size) %>% dplyr::arrange(start)
+
   return(bed)
 }
 
+#Function to calculate the average silhouette score of each TAD
+#Used within .windowedSpec
+
+.groupSilhouette = function(Group_over, cont_mat) {
+
+  #The score compares each TAD with its nearest neighbor and needs at least two
+
+  if (length(unique(Group_over$Group)) < 2) {
+    return(NA_real_)
+  }
+
+  #Match numerically, since column names may be in scientific notation
+
+  fin_range = match(Group_over$ID, as.numeric(colnames(cont_mat)))
+
+  over_dist_mat = 1/(1+cont_mat[fin_range, fin_range])
+
+  sil = cluster::silhouette(Group_over$Group, over_dist_mat)
+
+  return(as.numeric(summary(sil)$clus.avg.widths))
+}
+
+#Function to convert a sparse 3-column matrix to an n x n matrix
+#Bins missing from the sparse matrix are filled with zeros
+#Used within SpectralTAD
+
+.sparse2full = function(sparse_mat) {
+
+  first = as.numeric(sparse_mat[,1])
+  second = as.numeric(sparse_mat[,2])
+  contacts = as.numeric(sparse_mat[,3])
+  contacts[is.na(contacts)] = 0
+
+  bins = sort(unique(c(first, second)))
+
+  if (length(bins) < 2) {
+    stop("Matrix is too small to convert to full")
+  }
+
+  bins = seq(bins[1], bins[length(bins)], by = min(diff(bins)))
+  bin_names = format(bins, scientific = FALSE, trim = TRUE)
+
+  full_mat = matrix(0, nrow = length(bins), ncol = length(bins),
+                    dimnames = list(bin_names, bin_names))
+
+  first = match(first, bins)
+  second = match(second, bins)
+
+  if (anyNA(first) || anyNA(second)) {
+    stop("Coordinates of the sparse matrix must be evenly spaced")
+  }
+
+  full_mat[cbind(first, second)] = contacts
+  full_mat[cbind(second, first)] = contacts
+
+  message("Matrix dimensions: ", nrow(full_mat), "x", ncol(full_mat))
+
+  return(full_mat)
+}
+
+#Column names used inside dplyr verbs
+
+utils::globalVariables(c("Group", "ID", "Sil_Score", "end", "group_place"))

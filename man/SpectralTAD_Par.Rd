@@ -12,7 +12,7 @@ SpectralTAD_Par(
   z_clust = FALSE,
   eigenvalues = 2,
   min_size = 5,
-  window_size = 25,
+  window_size = "auto",
   resolution = "auto",
   grange = FALSE,
   gap_threshold = 1,
@@ -34,19 +34,23 @@ corresponding contact matrices. Must be same length as cont_list. Required.}
 The default setting is 1.}
 
 \item{qual_filter}{Option to turn on quality filtering which removes TADs
-with negative silhouette scores (poorly organized TADs). Default is FALSE.}
+with silhouette scores of .15 or less (poorly organized TADs) at every level
+of the hierarchy. Can be combined with z_clust. Default is FALSE.}
 
-\item{z_clust}{Option to filter sub-TADs based on the z-score of
-their eigenvector gaps. Default is TRUE.}
+\item{z_clust}{Option to define first-level TAD boundaries based on the
+z-score of the eigenvector gaps instead of the silhouette score. Sub-TADs are
+always defined using the z-score. Default is FALSE.}
 
 \item{eigenvalues}{The number of eigenvectors to be calculated.
 The default and suggested setting is 2.}
 
 \item{min_size}{The minimum allowable TAD size measured in bins. Default is 5.}
 
-\item{window_size}{The size of the sliding window for calculating TADs.
-Smaller window sizes correspond to less noise from long-range contacts
-but limit the possible size of TADs}
+\item{window_size}{The size of the sliding window for calculating first-level
+TADs, measured in bins. Smaller window sizes correspond to less noise from
+long-range contacts but limit the possible size of TADs. Default is "auto",
+the number of bins in the maximum TAD size of 2Mb (e.g., 80 bins at 25kb
+resolution). Sub-TADs are found using the whole TAD, without a window.}
 
 \item{resolution}{The resolution of the contact matrix. If none selected,
 the resolution is estimated by taking the most common distance between bins.
@@ -54,7 +58,7 @@ For n x (n+3) contact matrices, this value is automatically calculated
 from the first 3 columns.}
 
 \item{grange}{Parameter to determine whether the result should be a 
-GRangeList object. Defaults to FALSE}
+GRangeList object, with 1-based start coordinates. Defaults to FALSE}
 
 \item{gap_threshold}{Corresponds to the percentage of zeros allowed before
 a column/row is removed from analysis. 1=100\%, .7 = 70\%, etc. Default is 1.}

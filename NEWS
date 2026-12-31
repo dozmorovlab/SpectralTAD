@@ -1,7 +1,27 @@
+Changes in version 1.31.1 (2026-12-30)
++ Changes that affect results:
++ Default 'window_size' is now "auto", the number of bins in the maximum TAD size of 2Mb, as described in the paper and documentation. It was 25 bins at any resolution. Use 'window_size = 25' for the previous first-level behavior
++ 'qual_filter = TRUE' now also works when 'z_clust = TRUE' and for sub-TADs, where it was silently ignored
++ Sub-TAD detection uses the user's 'gap_threshold' and 'eigenvalues', and the whole TAD instead of a window
++ GRanges output has 1-based start coordinates, so that adjacent TADs do not overlap
++ Bug fixes:
++ Select the largest eigenvalues instead of the largest in magnitude, as before the removal of PRIMME
++ Fix "'x' must be an array of at least two dimensions" when one TAD, or TADs of the same size, are separable
++ Fix bins being skipped when the last TAD in a window has unmapped regions
++ 'SpectralTAD_Par' uses 'gap_threshold' and 'resolution', which were ignored
++ Fix 'qual_filter = TRUE' for matrices with bin names in scientific notation
++ Accept tibbles, n x n data frames and sparse matrices from the Matrix package
++ Give informative errors for invalid 'levels' and missing bin names
++ Assign a color to TADs at any level in bedpe output
++ Restore the user's 'scipen' option
++ Maintenance:
++ Remove the HiCcompare dependency, now only suggested for the vignette
++ Add tests, correct the documentation of 'qual_filter' and 'z_clust'
+
 Changes in version 1.29.2 (2026-07-19)
 + Remove unavailable PRIMME dependency
 
-Changes in version 1.23.1 (2026-07-15)
+Changes in version 1.29.1 (2026-07-15)
 + Soften PRIMME dependency
 
 Changes in version 1.16.1 (2023-07-04)

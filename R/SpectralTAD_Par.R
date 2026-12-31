@@ -11,15 +11,19 @@
 #' @param levels The number of levels of the TAD hierarchy to be calculated.
 #' The default setting is 1.
 #' @param qual_filter Option to turn on quality filtering which removes TADs
-#' with negative silhouette scores (poorly organized TADs). Default is FALSE.
-#' @param z_clust Option to filter sub-TADs based on the z-score of
-#' their eigenvector gaps. Default is TRUE.
+#' with silhouette scores of .15 or less (poorly organized TADs) at every level
+#' of the hierarchy. Can be combined with z_clust. Default is FALSE.
+#' @param z_clust Option to define first-level TAD boundaries based on the
+#' z-score of the eigenvector gaps instead of the silhouette score. Sub-TADs are
+#' always defined using the z-score. Default is FALSE.
 #' @param eigenvalues The number of eigenvectors to be calculated.
 #' The default and suggested setting is 2.
 #' @param min_size The minimum allowable TAD size measured in bins. Default is 5.
-#' @param window_size The size of the sliding window for calculating TADs.
-#' Smaller window sizes correspond to less noise from long-range contacts
-#' but limit the possible size of TADs
+#' @param window_size The size of the sliding window for calculating first-level
+#' TADs, measured in bins. Smaller window sizes correspond to less noise from
+#' long-range contacts but limit the possible size of TADs. Default is "auto",
+#' the number of bins in the maximum TAD size of 2Mb (e.g., 80 bins at 25kb
+#' resolution). Sub-TADs are found using the whole TAD, without a window.
 #' @param resolution The resolution of the contact matrix. If none selected,
 #' the resolution is estimated by taking the most common distance between bins.
 #' For n x (n+3) contact matrices, this value is automatically calculated
@@ -27,7 +31,7 @@
 #' @param gap_threshold Corresponds to the percentage of zeros allowed before
 #' a column/row is removed from analysis. 1=100\%, .7 = 70\%, etc. Default is 1.
 #' @param grange Parameter to determine whether the result should be a 
-#' GRangeList object. Defaults to FALSE
+#' GRangeList object, with 1-based start coordinates. Defaults to FALSE
 #' @param cores Number of cores to use. Defaults to total available
 #' cores minus one.
 #' @param labels Vector of labels used to name each contact matrix. Must be
@@ -63,7 +67,7 @@ SpectralTAD_Par = function(cont_list, chr, levels = 1,
                            z_clust = FALSE, 
                            eigenvalues = 2,
                            min_size =5,
-                           window_size = 25,
+                           window_size = "auto",
                            resolution = "auto", grange = FALSE, 
                            gap_threshold = 1, cores = "auto", 
                            labels = NULL) {
@@ -95,16 +99,12 @@ SpectralTAD_Par = function(cont_list, chr, levels = 1,
 
   #Run SpectralTAD simultaneously on each contact matrix
 
-  bed = BiocParallel::bplapply(seq_len(length(cont_list)), function(x, spec_fun, cont_list,
-                                                             eigenvalues, z_clust, qual_filter, levels, min_size,
-                                                             chr, gap_threshold, grange, window_size) spec_fun(cont_mat = cont_list[[x]],
-                                                             chr[[x]], levels = levels, qual_filter = qual_filter,
-                                                             z_clust = z_clust, eigenvalues = eigenvalues, min_size = min_size,
-                                                             window_size = window_size, grange = grange),
-                                                             spec_fun = SpectralTAD, cont_list = cont_list, eigenvalues = eigenvalues,
-                                                             min_size = min_size, levels = levels,z_clust = z_clust, 
-                                                             window_size = window_size, qual_filter = qual_filter,
-                                                             chr = chr, gap_threshold = gap_threshold, grange = grange)
+  bed = BiocParallel::bplapply(seq_along(cont_list), function(x, spec_fun, cont_list, chr, ...) {
+    spec_fun(cont_mat = cont_list[[x]], chr = chr[[x]], ...)
+  }, spec_fun = SpectralTAD, cont_list = cont_list, chr = chr, levels = levels,
+  qual_filter = qual_filter, z_clust = z_clust, eigenvalues = eigenvalues,
+  min_size = min_size, window_size = window_size, resolution = resolution,
+  gap_threshold = gap_threshold, grange = grange)
 
   #Assign labels to identify each contact matrix
 

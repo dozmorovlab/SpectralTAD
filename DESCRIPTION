@@ -1,6 +1,6 @@
 Package: SpectralTAD
 Title: SpectralTAD: Hierarchical TAD detection using spectral clustering
-Version: 1.31.0
+Version: 1.31.1
 Authors@R: c(
     person(given = "Mikhail",
            family = "Dozmorov",
@@ -24,7 +24,6 @@ Description:
     the number of hierarchical levels to be returned.
 License: MIT + file LICENSE
 Encoding: UTF-8
-RoxygenNote: 7.2.3
 Imports: 
     dplyr,
     cluster,
@@ -32,20 +31,21 @@ Imports:
     parallel,
     BiocParallel,
     magrittr,
-    HiCcompare,
     GenomicRanges,
     utils
 Suggests: 
     BiocCheck,
     BiocManager,
     BiocStyle,
+    HiCcompare,
     knitr,
     rmarkdown,
     microbenchmark,
-    testthat,
+    testthat (>= 3.1.7),
     covr
 Depends: R (>= 3.6)
 VignetteBuilder: knitr
 biocViews: Software, HiC, Sequencing, FeatureExtraction, Clustering
 BugReports: https://github.com/dozmorovlab/SpectralTAD/issues
 URL: https://github.com/dozmorovlab/SpectralTAD
+Config/roxygen2/version: 8.0.0
