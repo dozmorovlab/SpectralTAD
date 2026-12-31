@@ -1,0 +1,133 @@
+# Hierarchical Spectral Clustering of TADs
+
+Hierarchical Spectral Clustering of TADs
+
+## Usage
+
+``` r
+SpectralTAD(
+  cont_mat,
+  chr,
+  levels = 1,
+  qual_filter = FALSE,
+  z_clust = FALSE,
+  eigenvalues = 2,
+  min_size = 5,
+  window_size = "auto",
+  resolution = "auto",
+  gap_threshold = 1,
+  grange = FALSE,
+  out_format = "none",
+  out_path = chr
+)
+```
+
+## Arguments
+
+- cont_mat:
+
+  Contact matrix in either sparse 3 column, n x n or n x (n+3) form
+  where the first three columns are coordinates in BED format. If an x n
+  matrix is used, the column names must correspond to the start point of
+  the corresponding bin. If large mode is selected, then this matrix
+  must be a tab-seperated n x n or n x (n+3) and it should be the path
+  to a contact matrix. Required.
+
+- chr:
+
+  The chromosome of the contact matrix being analyzed. Required.
+
+- levels:
+
+  The number of levels of the TAD hierarchy to be calculated. The
+  default setting is 1.
+
+- qual_filter:
+
+  Option to turn on quality filtering which removes TADs with silhouette
+  scores of .15 or less (poorly organized TADs) at every level of the
+  hierarchy. Can be combined with z_clust. Default is FALSE.
+
+- z_clust:
+
+  Option to define first-level TAD boundaries based on the z-score of
+  the eigenvector gaps instead of the silhouette score. Sub-TADs are
+  always defined using the z-score. Default is FALSE.
+
+- eigenvalues:
+
+  The number of eigenvectors to be calculated. The default and suggested
+  setting is 2.
+
+- min_size:
+
+  The minimum allowable TAD size measured in bins. Default is 5.
+
+- window_size:
+
+  The size of the sliding window for calculating first-level TADs,
+  measured in bins. Smaller window sizes correspond to less noise from
+  long-range contacts but limit the possible size of TADs. Default is
+  "auto", the number of bins in the maximum TAD size of 2Mb (e.g., 80
+  bins at 25kb resolution). Sub-TADs are found using the whole TAD,
+  without a window.
+
+- resolution:
+
+  The resolution of the contact matrix. If none selected, the resolution
+  is estimated by taking the most common distance between bins. For n x
+  (n+3) contact matrices, this value is automatically calculated from
+  the first three columns.
+
+- gap_threshold:
+
+  Corresponds to the percentage of zeros allowed before a column/row is
+  removed from the analysis. 1=100%, .7 = 70%, etc. Default is 1.
+
+- grange:
+
+  Parameter to determine whether the result should be a GRangeList
+  object, with 1-based start coordinates. Defaults to FALSE
+
+- out_format:
+
+  Specifies the format of the file which SpectralTAD outputs. If "none,
+  no file is output. "juicebox" or "bedpe" returns a bedpe file
+  compatible with juicebox. "hicexplorer" or "bed" returns a bed file
+  compatible with hicexplorer. Default is none
+
+- out_path:
+
+  Path of output file. Default is the chromosome
+
+## Value
+
+A list where each entry is in BED format corresponding to the level of
+the hierarchy.
+
+## Details
+
+Given a sparse 3 column, an n x n contact matrix, or n x (n+3) contact
+matrix, SpectralTAD returns a list of TAD coordinates in BED format.
+SpectralTAD works by using a sliding window that moves along the
+diagonal of the contact matrix. By default, we use the biologically
+relevant maximum TAD size of 2Mb and minimum size of 5 bins to determine
+the size of this window. Within each window, we calculate a Laplacian
+matrix and determine the location of TAD boundaries based on gaps
+between eigenvectors calculated from this matrix. The number of TADs in
+a given window is calculated by finding the number that maximizes the
+silhouette score. A hierarchy of TADs is created by iteratively applying
+the function to sub-TADs. The number of levels in each hierarchy is
+determined by the user.
+
+## Examples
+
+``` r
+#Read in data
+data("rao_chr20_25_rep")
+#Find TADs
+spec_table <- SpectralTAD(rao_chr20_25_rep, chr= 'chr20')
+#> Converting to n x n matrix
+#> Matrix dimensions: 2517x2517
+#> Estimating resolution
+```
