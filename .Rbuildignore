@@ -2,4 +2,5 @@
 ^doc$
 ^LICENSE\.md$
 ^SpectralTAD\.Rproj$
+^\.\.Rcheck$
 ^\.Rproj\.user$

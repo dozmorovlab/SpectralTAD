@@ -1,1 +1,6 @@
 .Rproj.user
+.Rhistory
+.DS_Store
+/Meta/
+/doc/
+/..Rcheck/
