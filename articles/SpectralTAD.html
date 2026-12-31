@@ -551,10 +551,10 @@ constant.</p>
 <span>n_by_n <span class="op">=</span> <span class="fu"><a href="../reference/SpectralTAD.html">SpectralTAD</a></span><span class="op">(</span>cont_mat <span class="op">=</span> <span class="va">n_n</span>, chr <span class="op">=</span> <span class="st">"chr20"</span>, qual_filter <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>,</span>
 <span>n_by_n_3 <span class="op">=</span><span class="fu"><a href="../reference/SpectralTAD.html">SpectralTAD</a></span><span class="op">(</span>cont_mat <span class="op">=</span> <span class="va">n_n_3</span>, chr <span class="op">=</span> <span class="st">"chr20"</span>, qual_filter <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>, unit <span class="op">=</span> <span class="st">"s"</span>, times <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Unit: seconds</span></span>
-<span><span class="co">##      expr      min       lq     mean   median       uq      max neval</span></span>
-<span><span class="co">##    sparse 1.187966 1.190650 1.381159 1.193334 1.477755 1.762176     3</span></span>
-<span><span class="co">##    n_by_n 1.022819 1.029799 1.043189 1.036778 1.053374 1.069970     3</span></span>
-<span><span class="co">##  n_by_n_3 1.056011 1.070684 1.082259 1.085358 1.095382 1.105407     3</span></span></code></pre>
+<span><span class="co">##      expr       min        lq      mean    median        uq       max neval</span></span>
+<span><span class="co">##    sparse 0.7959684 0.7968874 0.9980346 0.7978064 1.0990677 1.4003290     3</span></span>
+<span><span class="co">##    n_by_n 0.6780065 0.6931051 0.6986326 0.7082036 0.7089456 0.7096876     3</span></span>
+<span><span class="co">##  n_by_n_3 0.6945495 0.7091742 0.7161572 0.7237989 0.7269610 0.7301231     3</span></span></code></pre>
 </div>
 <div class="section level3">
 <h3 id="effect-of-parameters-on-runtime">Effect of parameters on runtime<a class="anchor" aria-label="anchor" href="#effect-of-parameters-on-runtime"></a>
@@ -566,10 +566,10 @@ silhouette score.</p>
 <div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/microbenchmark/man/microbenchmark.html" class="external-link">microbenchmark</a></span><span class="op">(</span>quality_filter <span class="op">=</span> <span class="fu"><a href="../reference/SpectralTAD.html">SpectralTAD</a></span><span class="op">(</span>cont_mat <span class="op">=</span> <span class="va">n_n</span>, chr <span class="op">=</span> <span class="st">"chr20"</span>, qual_filter <span class="op">=</span> <span class="cn">TRUE</span>, z_clust <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>, no_filter <span class="op">=</span> <span class="fu"><a href="../reference/SpectralTAD.html">SpectralTAD</a></span><span class="op">(</span>cont_mat <span class="op">=</span> <span class="va">n_n</span>, chr <span class="op">=</span> <span class="st">"chr20"</span>, qual_filter <span class="op">=</span> <span class="cn">FALSE</span>, z_clust <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>, z_clust <span class="op">=</span> <span class="fu"><a href="../reference/SpectralTAD.html">SpectralTAD</a></span><span class="op">(</span>cont_mat <span class="op">=</span> <span class="va">n_n</span>, chr <span class="op">=</span> <span class="st">"chr20"</span>, qual_filter <span class="op">=</span> <span class="cn">FALSE</span>, z_clust <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, times <span class="op">=</span> <span class="fl">3</span>, unit <span class="op">=</span> <span class="st">"s"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Unit: seconds</span></span>
-<span><span class="co">##            expr       min        lq      mean    median       uq       max neval</span></span>
-<span><span class="co">##  quality_filter 1.1050580 1.1064387 1.1106636 1.1078194 1.113466 1.1191134     3</span></span>
-<span><span class="co">##       no_filter 1.0128108 1.0156138 1.0272861 1.0184168 1.034524 1.0506306     3</span></span>
-<span><span class="co">##         z_clust 0.4107156 0.4107757 0.4336599 0.4108358 0.445132 0.4794283     3</span></span></code></pre>
+<span><span class="co">##            expr       min        lq      mean    median        uq       max neval</span></span>
+<span><span class="co">##  quality_filter 0.7594006 0.7673820 0.7769921 0.7753635 0.7857879 0.7962124     3</span></span>
+<span><span class="co">##       no_filter 0.6725540 0.6779382 0.6874200 0.6833223 0.6948530 0.7063836     3</span></span>
+<span><span class="co">##         z_clust 0.2946471 0.2977625 0.3015197 0.3008779 0.3049560 0.3090341     3</span></span></code></pre>
 <p>As can be seen using the z-score method is the fastest.</p>
 </div>
 <div class="section level3">

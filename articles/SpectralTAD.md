@@ -484,10 +484,10 @@ n_by_n_3 =SpectralTAD(cont_mat = n_n_3, chr = "chr20", qual_filter = FALSE), uni
 ```
 
     ## Unit: seconds
-    ##      expr      min       lq     mean   median       uq      max neval
-    ##    sparse 1.187966 1.190650 1.381159 1.193334 1.477755 1.762176     3
-    ##    n_by_n 1.022819 1.029799 1.043189 1.036778 1.053374 1.069970     3
-    ##  n_by_n_3 1.056011 1.070684 1.082259 1.085358 1.095382 1.105407     3
+    ##      expr       min        lq      mean    median        uq       max neval
+    ##    sparse 0.7959684 0.7968874 0.9980346 0.7978064 1.0990677 1.4003290     3
+    ##    n_by_n 0.6780065 0.6931051 0.6986326 0.7082036 0.7089456 0.7096876     3
+    ##  n_by_n_3 0.6945495 0.7091742 0.7161572 0.7237989 0.7269610 0.7301231     3
 
 ### Effect of parameters on runtime
 
@@ -502,10 +502,10 @@ microbenchmark(quality_filter = SpectralTAD(cont_mat = n_n, chr = "chr20", qual_
 ```
 
     ## Unit: seconds
-    ##            expr       min        lq      mean    median       uq       max neval
-    ##  quality_filter 1.1050580 1.1064387 1.1106636 1.1078194 1.113466 1.1191134     3
-    ##       no_filter 1.0128108 1.0156138 1.0272861 1.0184168 1.034524 1.0506306     3
-    ##         z_clust 0.4107156 0.4107757 0.4336599 0.4108358 0.445132 0.4794283     3
+    ##            expr       min        lq      mean    median        uq       max neval
+    ##  quality_filter 0.7594006 0.7673820 0.7769921 0.7753635 0.7857879 0.7962124     3
+    ##       no_filter 0.6725540 0.6779382 0.6874200 0.6833223 0.6948530 0.7063836     3
+    ##         z_clust 0.2946471 0.2977625 0.3015197 0.3008779 0.3049560 0.3090341     3
 
 As can be seen using the z-score method is the fastest.
 
