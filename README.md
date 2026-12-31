@@ -1,83 +1,67 @@
 # SpectralTAD
+
 <!-- badges: start -->
-  [![BioC status](http://www.bioconductor.org/shields/build/release/bioc/SpectralTAD.svg)](https://bioconductor.org/checkResults/release/bioc-LATEST/SpectralTAD)
-  [![Build Status](https://travis-ci.org/dozmorovlab/SpectralTAD.svg?branch=master)](https://travis-ci.org/dozmorovlab/SpectralTAD)
-[![Lifecycle: stable](https://img.shields.io/badge/lifecycle-stable-brightgreen.svg)](https://www.tidyverse.org/lifecycle/#stable)
-[![Codecov test coverage](https://codecov.io/gh/dozmorovlab/SpectralTAD/branch/master/graph/badge.svg)](https://codecov.io/gh/dozmorovlab/SpectralTAD?branch=master)
+[![BioC release](https://bioconductor.org/shields/build/release/bioc/SpectralTAD.svg)](https://bioconductor.org/checkResults/release/bioc-LATEST/SpectralTAD)
+[![BioC devel](https://bioconductor.org/shields/build/devel/bioc/SpectralTAD.svg)](https://bioconductor.org/checkResults/devel/bioc-LATEST/SpectralTAD)
+[![Lifecycle: stable](https://img.shields.io/badge/lifecycle-stable-brightgreen.svg)](https://lifecycle.r-lib.org/articles/stages.html#stable)
 <!-- badges: end -->
-
-Cresswell, Kellen G., John C. Stansfield, and Mikhail G. Dozmorov. “[SpectralTAD: An R Package for Defining a Hierarchy of Topologically Associated Domains Using Spectral Clustering](https://doi.org/10.1186/s12859-020-03652-w).” BMC Bioinformatics 21, no. 1 (December 2020): 319.
-
 
 `SpectralTAD` is a TAD caller that uses a modified form of spectral clustering 
 to quickly identify hierarchical topologically associating domains (TADs). 
-Users input a contact matrix and receive a [BED](https://genome.ucsc.edu/FAQ/FAQformat.html#format1) file 
-containing the coordinates of TADs and their levels in a hierarchy.
+Users input a contact matrix and receive the coordinates of TADs and their levels
+in a hierarchy, in [BED](https://genome.ucsc.edu/FAQ/FAQformat.html#format1) format.
 The Level 1 TADs are generally large, well-defined, while the subsequent levels
 are less well-pronounced yet sufficiently distinct to be recognized as TADs.
 
 The two main functions are `SpectralTAD()` and `SpectralTAD_Par()`. 
 `SpectralTAD()` is a function for calling TADs. `SpectralTAD_Par()` 
-is the parallelized version. The input data can be an n x n, 
-an n x (n+3), or a sparse 3-column matrix (see vignette (`browseVignettes("SpectralTAD"))
+is the parallelized version for multiple contact matrices. See the
+[vignette](https://dozmorovlab.github.io/SpectralTAD/articles/SpectralTAD.html)
+for details, or run `browseVignettes("SpectralTAD")`.
 
 ## Installation
 
-If necessary, install the dependencies:
+Install the release version from [Bioconductor](https://bioconductor.org/packages/SpectralTAD):
 
-```
-install.packages(c('dplyr', 'cluster',
-    'Matrix',
-    'parallel',
-    'magrittr',
-    'HiCcompare'))
-
-if (!requireNamespace("BiocManager", quietly=TRUE))
-    install.packages("BiocManager")
-BiocManager::install('BiocParallel')
-```
-
-
-The latest version of `SpectralTAD` can be directly installed from Github:
-
-```
-devtools::install_github('dozmorovlab/SpectralTAD', build_vignettes = TRUE)
-library(SpectralTAD)
-```
-
-Alternatively, the package can be installed from Bioconductor (to be submitted):
-
-```
-if (!requireNamespace("BiocManager", quietly=TRUE))
+```r
+if (!requireNamespace("BiocManager", quietly = TRUE))
     install.packages("BiocManager")
 BiocManager::install("SpectralTAD")
-library(SpectralTAD)
 ```
+
+Or the development version from GitHub:
+
+```r
+BiocManager::install("dozmorovlab/SpectralTAD")
+```
+
+See the [changelog](https://dozmorovlab.github.io/SpectralTAD/news/) for the
+differences between versions.
 
 ## Input
 
 There are three types of input accepted:
 
-1. n x n contact matrices
-2. n x (n+3) contact matrices
+1. n x n contact matrices, with bin start coordinates as column names
+2. n x (n+3) contact matrices, with chromosome, start and end in the first three columns
 3. 3-column sparse contact matrices
 
-These formats are explained in depth in the [vignette](vignettes/SpectralTAD.Rmd).
+These formats, and working with .hic, .cool and HiC-Pro files, are explained in the
+[vignette](https://dozmorovlab.github.io/SpectralTAD/articles/SpectralTAD.html).
 
-# Usage
+## Usage
 
-## Multi-Level TADs
-
-```
-#Load example contact matrix
+```r
+library(SpectralTAD)
+# Load example contact matrix
 data("rao_chr20_25_rep")
-#Find TADs
-tads = SpectralTAD(rao_chr20_25_rep, chr = "chr20", levels = 2, qual_filter = FALSE)
+# Find TADs
+tads <- SpectralTAD(rao_chr20_25_rep, chr = "chr20", levels = 2)
 ```
 
 The output is a list where each entry corresponds to a level of the TAD hierarchy.
 
-First level sample output:
+First level, `tads$Level_1`:
 
 ```
 chr     start     end  Level
@@ -87,7 +71,7 @@ chr20 2450000 3525000     1
 chr20 3525000 4075000     1
 ```
 
-Second level sample output:
+Second level, `tads$Level_2`:
 
 ```
 chr     start     end  Level
@@ -99,27 +83,25 @@ chr20 1200000 1750000     2
 
 ## Citation
 
-Cresswell, Kellen G., John C. Stansfield, and Mikhail G. Dozmorov. "SpectralTAD: an R package for defining a hierarchy of Topologically Associated Domains using spectral clustering." BMC bioinformatics 21, no. 1 (2020): 1-19. https://doi.org/10.1186/s12859-020-03652-w
+Cresswell, Kellen G., John C. Stansfield, and Mikhail G. Dozmorov. "[SpectralTAD: an R package for defining a hierarchy of Topologically Associated Domains using spectral clustering](https://doi.org/10.1186/s12859-020-03652-w)." BMC Bioinformatics 21, no. 1 (2020): 319.
 
 ```
 @article{cresswell2020spectraltad,
   title={SpectralTAD: an R package for defining a hierarchy of Topologically Associated Domains using spectral clustering},
   author={Cresswell, Kellen G and Stansfield, John C and Dozmorov, Mikhail G},
-  journal={BMC bioinformatics},
+  journal={BMC Bioinformatics},
   volume={21},
   number={1},
-  pages={1--19},
+  pages={319},
   year={2020},
-  publisher={Springer}
+  publisher={Springer},
+  doi={10.1186/s12859-020-03652-w}
 }
 ```
 
 ## Contributions & Support
 
-Suggestions for new features and bug reports are welcome. Please, create a new 
-issue for any of these or contact the author directly: 
-@dozmorovlab (dozmorovlab[at]vcu[dot]edu)
+Suggestions for new features and bug reports are welcome. Please, create a new
+[issue](https://github.com/dozmorovlab/SpectralTAD/issues) for any of these.
 
-## Contributors
-
-Authors: @dozmorovlab (dozmorovlab[at]vcu[dot]edu) & @mdozmorov (mikhail.dozmorov[at]vcuhealth[dot]org)
+Authors: [Kellen Cresswell](https://github.com/cresswellkg), John Stansfield, and [Mikhail Dozmorov](https://github.com/mdozmorov) (maintainer).

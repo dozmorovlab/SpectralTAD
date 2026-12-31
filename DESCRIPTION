@@ -1,6 +1,6 @@
 Package: SpectralTAD
 Title: SpectralTAD: Hierarchical TAD detection using spectral clustering
-Version: 1.31.1
+Version: 1.31.2
 Authors@R: c(
     person(given = "Mikhail",
            family = "Dozmorov",
@@ -47,5 +47,6 @@ Depends: R (>= 3.6)
 VignetteBuilder: knitr
 biocViews: Software, HiC, Sequencing, FeatureExtraction, Clustering
 BugReports: https://github.com/dozmorovlab/SpectralTAD/issues
-URL: https://github.com/dozmorovlab/SpectralTAD
+URL: https://dozmorovlab.github.io/SpectralTAD/,
+    https://github.com/dozmorovlab/SpectralTAD
 Config/roxygen2/version: 8.0.0

@@ -1,0 +1,21 @@
+url: https://dozmorovlab.github.io/SpectralTAD/
+
+template:
+  bootstrap: 5
+  bootswatch: cosmo
+  light-switch: true
+
+home:
+  title: "SpectralTAD: hierarchical TAD detection from Hi-C data"
+
+reference:
+- title: TAD calling
+  contents:
+  - SpectralTAD
+  - SpectralTAD_Par
+- title: Example data
+  contents:
+  - rao_chr20_25_rep
+
+toc:
+  depth: 3
